@@ -173,6 +173,8 @@
         <span class="chip">Penalties: <strong id="hud-penalties">0</strong> <span class="muted">(+<span id="hud-pen-sec">3</span>s each)</span></span>
         <span class="right"></span>
         <button id="pauseBtn" class="btn-ghost btn-small">Pause</button>
+        <!-- NEW: Restart button -->
+        <button id="restartBtn" class="btn-ghost btn-small" title="Restart and return to the form">Restart</button>
         <button id="showLeaderboardBtn" class="btn-ghost btn-small">Leaderboard</button>
         <button id="adminBtn" class="btn-ghost btn-small" title="Admin (password protected)">Admin</button>
       </div>
@@ -349,6 +351,7 @@
       hudPen: document.getElementById('hud-penalties'),
       hudPenSec: document.getElementById('hud-pen-sec'),
       pauseBtn: document.getElementById('pauseBtn'),
+      restartBtn: document.getElementById('restartBtn'), // NEW
       showLeaderboardBtn: document.getElementById('showLeaderboardBtn'),
       adminBtn: document.getElementById('adminBtn'),
       challengeModal: document.getElementById('challenge-modal'),
@@ -887,7 +890,7 @@
       if (game.running && game.paused) togglePause();
     });
 
-    // Leads CSV (local only; now includes Email)
+    // Leads CSV (local only; includes Email)
     el.downloadFormBtn.addEventListener('click', ()=>{
       if (!requireAdmin()) return;
       const subs = loadSubmissions();
@@ -932,6 +935,12 @@
       if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(code)) e.preventDefault();
       if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD"].includes(code)) game.keys.add(code);
       if (code==='KeyP') togglePause();
+      // NEW: Restart shortcut (R)
+      if (code==='KeyR'){
+        if (confirm('Restart and return to the form? Your current run will be lost.')) {
+          endAndReturnToForm();
+        }
+      }
     }
     function onKeyUp(e){ game.keys.delete(e.code); }
     function onPointerDown(e){
@@ -947,6 +956,13 @@
     }
     function onPointerUp(e){ if (game.pointer.id===e.pointerId){ game.pointer.active=false; game.pointer.id=null; } }
     function togglePause(){ game.paused = !game.paused; el.pauseBtn.textContent = game.paused ? 'Resume' : 'Pause'; }
+    el.pauseBtn.addEventListener('click', togglePause);
+
+    // NEW: Restart button -> back to form (discard run)
+    el.restartBtn.addEventListener('click', ()=>{
+      if (!confirm('Restart and return to the form? Your current run will be lost.')) return;
+      endAndReturnToForm();
+    });
 
     // Results buttons
     el.closeResultsBtn.addEventListener('click', ()=> el.resultsModal.classList.add('hidden'));
@@ -958,7 +974,7 @@
     // =========================
     function endAndReturnToForm(){
       game.running=false;
-      el.resultsModal.classList.add('hidden'); el.leaderboardModal.classList.add('hidden'); el.adminModal.classList.add('hidden');
+      el.resultsModal.classList.add('hidden'); el.leaderboardModal.classList.add('hidden'); el.adminModal.classList.add('hidden'); el.challengeModal.classList.add('hidden');
       el.gameScreen.classList.add('hidden'); el.formCard.classList.remove('hidden');
     }
     function isValidEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || ""); }
@@ -973,4 +989,5 @@
   </script>
 </body>
 </html>
+
 
