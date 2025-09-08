@@ -43,12 +43,12 @@
     .col-6{grid-column: span 6}.col-4{grid-column: span 4}.col-12{grid-column: span 12}
     @media (max-width: 860px){.col-6,.col-4{grid-column: span 12}}
     label{display:flex;flex-direction:column;gap:.35rem;font-weight:600}
-    input[type="text"], select{
+    input[type="text"], input[type="email"], select{
       width:100%; font-size:1rem; padding:.7rem .8rem;
       background:#051b23; color:var(--text);
       border:1px solid var(--panel-strong); border-radius:10px; outline:none;
     }
-    input[type="text"]:focus, select:focus{border-color:var(--accent)}
+    input[type="text"]:focus, input[type="email"]:focus, select:focus{border-color:var(--accent)}
     .checkbox{flex-direction:row;align-items:center;font-weight:500}
     .checkbox input{transform: translateY(1px)}
     button{appearance:none;border:0;cursor:pointer;padding:.8rem 1rem;border-radius:10px;font-weight:700}
@@ -133,9 +133,14 @@
           <label class="col-6">Last name
             <input type="text" name="lastName" autocomplete="family-name" required />
           </label>
+
           <label class="col-6">Username (leaderboard)
             <input type="text" name="username" inputmode="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_\-]{3,20}" placeholder="e.g., ReefRunner" required />
           </label>
+          <label class="col-6">Email address
+            <input type="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
+          </label>
+
           <label class="col-6">Language
             <select name="language" id="languageSelect" required></select>
           </label>
@@ -145,6 +150,7 @@
           <label class="col-6">Diver level
             <select name="diverLevel" id="diverSelect" required></select>
           </label>
+
           <label class="checkbox col-12">
             <input type="checkbox" name="optIn" />
             <span class="muted">I agree to receive emails about PADI updates and opportunities.</span>
@@ -268,11 +274,11 @@
         </div>
       </div>
 
-      <p class="muted" style="margin-top:1rem">Note: All data is stored locally in your browser on this device. Admin session locks after 5 minutes of inactivity.</p>
+      <p class="muted" style="margin-top:1rem">Scores sync globally; leads are stored locally in your browser on this device.</p>
     </div>
   </section>
 
-  <footer class="container muted">Built for cross‑device play. Data is stored locally in your browser.</footer>
+  <footer class="container muted">Built for cross‑device play.</footer>
 
   <script>
   (function(){
@@ -280,14 +286,14 @@
     // GLOBAL LEADERBOARD CONFIG
     // =========================
     const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxTUtcoCSgnVZutHHH5D0D69Or8YKYr4_qmi5ZVCW7Cw4ogvmg20yehPIf-18x2yGya/exec';
-    const ADMIN_BACKEND_SECRET = 'CHANGE_ME_ADMIN_SECRET'; // <- change if you set a different secret in Apps Script
+    const ADMIN_BACKEND_SECRET = 'CHANGE_ME_ADMIN_SECRET'; // match Apps Script ADMIN_SECRET if used
 
     async function api(action, payload = {}) {
       if (!BACKEND_URL) return { ok:false, error:'no_backend_url' };
       try {
         const res = await fetch(BACKEND_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // no preflight
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action, ...payload })
         });
         const text = await res.text();
@@ -305,7 +311,7 @@
     async function fetchGlobalLeaderboard(limit=100){
       const r = await api('get_leaderboard', { limit });
       if (r.ok) return { list: r.leaderboard || [], total: r.total || (r.leaderboard||[]).length, source:'global' };
-      return { list: loadLocalLeaderboard(), total: loadLocalLeaderboard().length, source:'local' }; // fallback
+      return { list: loadLocalLeaderboard(), total: loadLocalLeaderboard().length, source:'local' };
     }
     async function clearGlobalLeaderboard(){
       const r = await api('clear_leaderboard', { adminSecret: ADMIN_BACKEND_SECRET });
@@ -328,7 +334,7 @@
     const DIVER_LEVEL_UNIQUE = [...new Set(DIVER_LEVEL_VALUES)];
 
     // =========================
-    // DOM
+    // DOM & Prefill
     // =========================
     const el = {
       formCard: document.getElementById('form-card'),
@@ -345,11 +351,9 @@
       pauseBtn: document.getElementById('pauseBtn'),
       showLeaderboardBtn: document.getElementById('showLeaderboardBtn'),
       adminBtn: document.getElementById('adminBtn'),
-
       challengeModal: document.getElementById('challenge-modal'),
       acceptChallengeBtn: document.getElementById('acceptChallengeBtn'),
       declineChallengeBtn: document.getElementById('declineChallengeBtn'),
-
       resultsModal: document.getElementById('results-modal'),
       resRaw: document.getElementById('res-raw'),
       resPenCount: document.getElementById('res-pen-count'),
@@ -360,11 +364,9 @@
       backToStartBtn: document.getElementById('backToStartBtn'),
       closeResultsBtn: document.getElementById('closeResultsBtn'),
       leaderboardHost: document.getElementById('leaderboardHost'),
-
       leaderboardModal: document.getElementById('leaderboard-modal'),
       leaderboardHost2: document.getElementById('leaderboardHost2'),
       closeLbBtn: document.getElementById('closeLbBtn'),
-
       adminModal: document.getElementById('admin-modal'),
       closeAdminBtn: document.getElementById('closeAdminBtn'),
       adminSubCount: document.getElementById('adminSubCount'),
@@ -373,11 +375,9 @@
       adminClearLbBtn: document.getElementById('adminClearLbBtn'),
     };
 
-    // Populate selects
-    function fillSelect(select, arr, defaultValue){
+    function fillSelect(select, arr, def){
       const opts = arr.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      select.innerHTML = opts;
-      if (defaultValue && arr.includes(defaultValue)) select.value = defaultValue;
+      select.innerHTML = opts; if (def && arr.includes(def)) select.value = def;
     }
     function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
     fillSelect(el.language, LANGUAGE_VALUES, "ENGLISH");
@@ -385,7 +385,7 @@
     fillSelect(el.diver, DIVER_LEVEL_UNIQUE);
 
     // =========================
-    // Local storage (profiles/leads + offline fallback)
+    // Local leads/profile + offline LB
     // =========================
     const LB_KEY = "padiReefCleanup_leaderboard_local";
     const PROFILE_KEY = "padiReefCleanup_lastProfile_v2";
@@ -399,10 +399,9 @@
     function loadSubmissions(){ try{ return JSON.parse(localStorage.getItem(SUBMISSIONS_KEY)) || []; }catch{ return []; } }
     function saveSubmissions(list){ safeSet(SUBMISSIONS_KEY, JSON.stringify(list)); }
 
-    // Prefill previous profile (UX)
     const prev = loadProfile();
     if (prev){
-      ['firstName','lastName','username'].forEach(n=>{ if (prev[n]) el.form.elements[n].value = prev[n]; });
+      ['firstName','lastName','username','email'].forEach(n=>{ if (prev[n]) el.form.elements[n].value = prev[n]; });
       if (LANGUAGE_VALUES.includes(prev.language)) el.language.value = prev.language;
       if (COUNTRY_VALUES.includes(prev.country)) el.country.value = prev.country;
       if (DIVER_LEVEL_UNIQUE.includes(prev.diverLevel)) el.diver.value = prev.diverLevel;
@@ -439,6 +438,7 @@
         firstName: (data.firstName||'').trim(),
         lastName: (data.lastName||'').trim(),
         username: (data.username||'').trim(),
+        email: (data.email||'').trim(),
         language: data.language,
         country: data.country,
         diverLevel: data.diverLevel,
@@ -453,16 +453,24 @@
         alert('Username must be 3–20 characters: letters, numbers, underscore or hyphen.');
         return;
       }
+      // If opting into email, require a valid email address
+      if (profile.optIn && !isValidEmail(profile.email)){
+        alert('Please enter a valid email address to opt in.');
+        return;
+      }
       game.pendingProfile = profile;
       el.challengeModal.classList.remove('hidden');
     });
+
     el.acceptChallengeBtn.addEventListener('click', ()=>{
       if (!game.pendingProfile) return;
       el.challengeModal.classList.add('hidden');
+
       const subs = loadSubmissions();
       subs.push({...game.pendingProfile, id: 'sub_' + Date.now() + '_' + Math.floor(Math.random()*1e6)});
       saveSubmissions(subs);
       saveProfile(game.pendingProfile);
+
       startGame(game.pendingProfile);
       game.pendingProfile = null;
     });
@@ -574,7 +582,7 @@
     }
 
     // =========================
-    // Loop
+    // Loop / Update / Render
     // =========================
     function loop(ts){
       if (!game.running) return;
@@ -663,7 +671,6 @@
       ctx.restore();
 
       drawReef(ctx);
-
       ctx.save(); ctx.strokeStyle='rgba(255,255,255,.25)';
       for (const b of game.bubbles){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.stroke(); }
       ctx.restore();
@@ -770,6 +777,7 @@
       game.running=false;
       const rawMs=game.elapsedMs, penTotal=game.penalties*game.penaltyMs, finalMs=rawMs+penTotal;
 
+      // NOTE: Email intentionally NOT sent to global leaderboard
       const entry={
         username: game.profile.username,
         firstName: game.profile.firstName,
@@ -827,7 +835,7 @@
                                    : `<p class="muted">No scores yet. Be the first!</p>`;
     }
 
-    // Leaderboard modal (fetch fresh)
+    // Leaderboard modal
     el.showLeaderboardBtn.addEventListener('click', async ()=>{
       const { list } = await fetchGlobalLeaderboard(100);
       renderLeaderboard(el.leaderboardHost2, list, null);
@@ -879,17 +887,18 @@
       if (game.running && game.paused) togglePause();
     });
 
-    // Leads CSV (local only)
+    // Leads CSV (local only; now includes Email)
     el.downloadFormBtn.addEventListener('click', ()=>{
       if (!requireAdmin()) return;
       const subs = loadSubmissions();
-      const headers = ["ID","Created At","First Name","Last Name","Username","Language","Country","Diver Level","Opt-In"];
+      const headers = ["ID","Created At","First Name","Last Name","Username","Email","Language","Country","Diver Level","Opt-In"];
       const rows = subs.map(s => [
         s.id || "",
         s.createdAt ? new Date(s.createdAt).toISOString() : "",
         s.firstName || "",
         s.lastName || "",
         s.username || "",
+        s.email || "",
         s.language || "",
         s.country || "",
         s.diverLevel || "",
@@ -925,7 +934,6 @@
       if (code==='KeyP') togglePause();
     }
     function onKeyUp(e){ game.keys.delete(e.code); }
-
     function onPointerDown(e){
       el.canvas.setPointerCapture(e.pointerId);
       game.pointer.active=true; game.pointer.id=e.pointerId;
@@ -938,9 +946,7 @@
       game.pointer.x=(e.clientX-r.left); game.pointer.y=(e.clientY-r.top);
     }
     function onPointerUp(e){ if (game.pointer.id===e.pointerId){ game.pointer.active=false; game.pointer.id=null; } }
-
     function togglePause(){ game.paused = !game.paused; el.pauseBtn.textContent = game.paused ? 'Resume' : 'Pause'; }
-    el.pauseBtn.addEventListener('click', togglePause);
 
     // Results buttons
     el.closeResultsBtn.addEventListener('click', ()=> el.resultsModal.classList.add('hidden'));
@@ -955,6 +961,7 @@
       el.resultsModal.classList.add('hidden'); el.leaderboardModal.classList.add('hidden'); el.adminModal.classList.add('hidden');
       el.gameScreen.classList.add('hidden'); el.formCard.classList.remove('hidden');
     }
+    function isValidEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || ""); }
     function formatMs(ms){ const m=Math.floor(ms/60000), s=Math.floor((ms%60000)/1000), x=Math.floor(ms%1000); return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(x).padStart(3,'0')}`; }
     function rand(a,b){ return a + Math.random()*(b-a); }
     function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
@@ -966,3 +973,4 @@
   </script>
 </body>
 </html>
+
