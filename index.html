@@ -28,7 +28,7 @@
         radial-gradient(160% 120% at 50% -20%, #073949 0%, #052733 40%, var(--deep) 70%) fixed;
       background-color: var(--bg);
     }
-    a{color:var(--accent)}
+    a{color:var(--accent); text-decoration:none}
     h1,h2,h3{margin:0 0 .5rem}
     .container{max-width:1100px;margin:0 auto;padding:16px}
     .card{
@@ -78,26 +78,26 @@
       display:block;
       background:linear-gradient(#083a4a, #03232c 60%, #02171d);
       border-radius:12px;border:1px solid var(--panel-strong);
-      touch-action: none; /* mobile dragging */
+      touch-action: none;
     }
     .right{margin-left:auto}
 
     /* Modals */
     .modal{
       position:fixed;inset:0;
-      background:rgba(0,0,0,.72); /* darker backdrop so nothing shows through */
+      background:rgba(0,0,0,.72);
       display:flex;align-items:center;justify-content:center;padding:18px;z-index:20
     }
     .modal .dialog{
       width:min(900px, 96vw);max-height:90vh; overflow:auto;
-      background:#0a222b; /* fully opaque dialog */
+      background:#0a222b; /* opaque */
       border:1px solid rgba(255,255,255,.14);
       border-radius:16px; padding:14px 14px 18px; box-shadow:var(--shadow)
     }
 
-    /* Fully opaque leaderboards */
+    /* Opaque tables */
     .table-wrap{
-      background: #051b23;  /* solid, not transparent */
+      background: #051b23;
       border: 1px solid rgba(255,255,255,.14);
       border-radius: 12px;
       overflow: hidden;
@@ -121,7 +121,7 @@
           <path d="M3 20c3.5-2.2 6.3-3 9-3s5.5.8 9 3c-3.5-6-7.3-9-9-9s-5.5 3-9 9Z" stroke="#00c2d1" stroke-width="1.5" fill="none"/>
           <circle cx="12" cy="7" r="3.25" stroke="#00c2d1" stroke-width="1.5" fill="none"/>
         </svg>
-        <h1>PADI Reef Clean‑up</h1>
+        <h1>PADI Reef Clean-up</h1>
         <span class="badge">Collect debris • Avoid marine life • Fastest time wins</span>
       </div>
 
@@ -173,7 +173,6 @@
         <span class="chip">Penalties: <strong id="hud-penalties">0</strong> <span class="muted">(+<span id="hud-pen-sec">3</span>s each)</span></span>
         <span class="right"></span>
         <button id="pauseBtn" class="btn-ghost btn-small">Pause</button>
-        <!-- NEW: Restart button -->
         <button id="restartBtn" class="btn-ghost btn-small" title="Restart and return to the form">Restart</button>
         <button id="showLeaderboardBtn" class="btn-ghost btn-small">Leaderboard</button>
         <button id="adminBtn" class="btn-ghost btn-small" title="Admin (password protected)">Admin</button>
@@ -257,39 +256,35 @@
         <h2>Admin</h2>
         <button id="closeAdminBtn" class="btn-ghost btn-small">Close</button>
       </div>
-      <p class="muted" style="margin-top:.4rem">Password protected area. Download form data and manage the leaderboard.</p>
+      <p class="muted" style="margin-top:.4rem">Password protected area. Open the Google Sheet or reset the leaderboard.</p>
 
       <div class="grid" style="margin-top:.6rem">
-        <div class="card col-6">
-          <div class="muted">Form submissions</div>
-          <div style="font-size:1.2rem;font-weight:800" id="adminSubCount">0</div>
-          <div class="actions" style="margin-top:.5rem">
-            <button id="downloadFormBtn" class="btn-ghost">Download Leads (CSV for Excel)</button>
-          </div>
-        </div>
-        <div class="card col-6">
-          <div class="muted">Leaderboard entries</div>
+        <div class="card col-12">
+          <div class="muted">Leaderboard entries (global)</div>
           <div style="font-size:1.2rem;font-weight:800" id="adminLbCount">0</div>
           <div class="actions" style="margin-top:.5rem">
+            <a id="openSheetLink" class="btn-ghost" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>
             <button id="adminClearLbBtn" class="btn-danger">Clear Leaderboard (Restart)</button>
           </div>
         </div>
       </div>
 
-      <p class="muted" style="margin-top:1rem">Scores sync globally; leads are stored locally in your browser on this device.</p>
+      <p class="muted" style="margin-top:1rem">All submitted form fields (including email/opt-in) and scores are stored in the Google Sheet.</p>
     </div>
   </section>
 
-  <footer class="container muted">Built for cross‑device play.</footer>
+  <footer class="container muted">Built for cross-device play.</footer>
 
   <script>
   (function(){
     // =========================
-    // GLOBAL LEADERBOARD CONFIG
+    // CONFIG (set these)
     // =========================
     const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxTUtcoCSgnVZutHHH5D0D69Or8YKYr4_qmi5ZVCW7Cw4ogvmg20yehPIf-18x2yGya/exec';
-    const ADMIN_BACKEND_SECRET = 'CHANGE_ME_ADMIN_SECRET'; // match Apps Script ADMIN_SECRET if used
+    const ADMIN_BACKEND_SECRET = 'CHANGE_ME_ADMIN_SECRET'; // must match Apps Script ADMIN_SECRET
+    const GOOGLE_SHEET_URL = 'https://docs.google.com/spreadsheets/d/12lgHJzwlcQkM4vUMOYdSHp9J9-BZqAJCe4FVuqGlLUc/edit?usp=sharing';
 
+    // Backend helpers
     async function api(action, payload = {}) {
       if (!BACKEND_URL) return { ok:false, error:'no_backend_url' };
       try {
@@ -307,17 +302,16 @@
     }
     async function submitScoreGlobal(entry){
       const r = await api('submit_score', { score: entry });
-      if (!r.ok) console.warn('Global submit failed; using local fallback', r);
+      if (!r.ok) console.warn('Global submit failed', r);
       return r.ok;
     }
     async function fetchGlobalLeaderboard(limit=100){
       const r = await api('get_leaderboard', { limit });
       if (r.ok) return { list: r.leaderboard || [], total: r.total || (r.leaderboard||[]).length, source:'global' };
-      return { list: loadLocalLeaderboard(), total: loadLocalLeaderboard().length, source:'local' };
+      return { list: [], total: 0, source:'error' };
     }
     async function clearGlobalLeaderboard(){
       const r = await api('clear_leaderboard', { adminSecret: ADMIN_BACKEND_SECRET });
-      if (!r.ok) console.warn('Global clear failed; clearing local fallback', r);
       return r.ok;
     }
 
@@ -351,7 +345,7 @@
       hudPen: document.getElementById('hud-penalties'),
       hudPenSec: document.getElementById('hud-pen-sec'),
       pauseBtn: document.getElementById('pauseBtn'),
-      restartBtn: document.getElementById('restartBtn'), // NEW
+      restartBtn: document.getElementById('restartBtn'),
       showLeaderboardBtn: document.getElementById('showLeaderboardBtn'),
       adminBtn: document.getElementById('adminBtn'),
       challengeModal: document.getElementById('challenge-modal'),
@@ -372,10 +366,9 @@
       closeLbBtn: document.getElementById('closeLbBtn'),
       adminModal: document.getElementById('admin-modal'),
       closeAdminBtn: document.getElementById('closeAdminBtn'),
-      adminSubCount: document.getElementById('adminSubCount'),
       adminLbCount: document.getElementById('adminLbCount'),
-      downloadFormBtn: document.getElementById('downloadFormBtn'),
       adminClearLbBtn: document.getElementById('adminClearLbBtn'),
+      openSheetLink: document.getElementById('openSheetLink'),
     };
 
     function fillSelect(select, arr, def){
@@ -387,21 +380,11 @@
     fillSelect(el.country, COUNTRY_VALUES);
     fillSelect(el.diver, DIVER_LEVEL_UNIQUE);
 
-    // =========================
-    // Local leads/profile + offline LB
-    // =========================
-    const LB_KEY = "padiReefCleanup_leaderboard_local";
-    const PROFILE_KEY = "padiReefCleanup_lastProfile_v2";
-    const SUBMISSIONS_KEY = "padiReefCleanup_formSubmissions_v1";
+    // Prefill last profile
+    const PROFILE_KEY = "padiReefCleanup_lastProfile_v3";
     function safeSet(k,v){ try{ localStorage.setItem(k,v);}catch{} }
-    function loadLocalLeaderboard(){ try{ return JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch{ return []; } }
-    function saveLocalLeaderboard(list){ safeSet(LB_KEY, JSON.stringify(list)); }
-    function resetLocalLeaderboard(){ safeSet(LB_KEY, JSON.stringify([])); }
-    function saveProfile(p){ safeSet(PROFILE_KEY, JSON.stringify(p)); }
     function loadProfile(){ try{ return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null; }catch{ return null; } }
-    function loadSubmissions(){ try{ return JSON.parse(localStorage.getItem(SUBMISSIONS_KEY)) || []; }catch{ return []; } }
-    function saveSubmissions(list){ safeSet(SUBMISSIONS_KEY, JSON.stringify(list)); }
-
+    function saveProfile(p){ safeSet(PROFILE_KEY, JSON.stringify(p)); }
     const prev = loadProfile();
     if (prev){
       ['firstName','lastName','username','email'].forEach(n=>{ if (prev[n]) el.form.elements[n].value = prev[n]; });
@@ -456,28 +439,22 @@
         alert('Username must be 3–20 characters: letters, numbers, underscore or hyphen.');
         return;
       }
-      // If opting into email, require a valid email address
       if (profile.optIn && !isValidEmail(profile.email)){
         alert('Please enter a valid email address to opt in.');
         return;
       }
       game.pendingProfile = profile;
-      el.challengeModal.classList.remove('hidden');
+      document.getElementById('challenge-modal').classList.remove('hidden');
     });
 
     el.acceptChallengeBtn.addEventListener('click', ()=>{
       if (!game.pendingProfile) return;
-      el.challengeModal.classList.add('hidden');
-
-      const subs = loadSubmissions();
-      subs.push({...game.pendingProfile, id: 'sub_' + Date.now() + '_' + Math.floor(Math.random()*1e6)});
-      saveSubmissions(subs);
+      document.getElementById('challenge-modal').classList.add('hidden');
       saveProfile(game.pendingProfile);
-
       startGame(game.pendingProfile);
       game.pendingProfile = null;
     });
-    el.declineChallengeBtn.addEventListener('click', ()=> el.challengeModal.classList.add('hidden'));
+    el.declineChallengeBtn.addEventListener('click', ()=> document.getElementById('challenge-modal').classList.add('hidden'));
 
     // =========================
     // Canvas / Input
@@ -780,15 +757,16 @@
       game.running=false;
       const rawMs=game.elapsedMs, penTotal=game.penalties*game.penaltyMs, finalMs=rawMs+penTotal;
 
-      // NOTE: Email intentionally NOT sent to global leaderboard
+      // Submit ALL form fields to the Google Sheet (handled by Apps Script)
       const entry={
         username: game.profile.username,
         firstName: game.profile.firstName,
         lastName: game.profile.lastName,
+        email: game.profile.email,
+        optIn: !!game.profile.optIn,
         country: game.profile.country,
         language: game.profile.language,
         diverLevel: game.profile.diverLevel,
-        optIn: !!game.profile.optIn,
         rawMs: Math.round(rawMs),
         penalties: game.penalties,
         penaltyMs: game.penaltyMs,
@@ -797,13 +775,9 @@
         date: new Date().toISOString()
       };
 
-      const ok = await submitScoreGlobal(entry);
-      if (!ok){
-        const loc=loadLocalLeaderboard(); loc.push(entry);
-        loc.sort((a,b)=>a.finalMs-b.finalMs); saveLocalLeaderboard(loc.slice(0,100));
-      }
+      await submitScoreGlobal(entry);
 
-      const { list, source } = await fetchGlobalLeaderboard(100);
+      const { list } = await fetchGlobalLeaderboard(100);
       let idx = list.findIndex(r => r.username===entry.username && r.finalMs===entry.finalMs);
       if (idx === -1){ const better=list.filter(r=>r.finalMs <= entry.finalMs).length; idx = better; }
       const rank = idx + 1;
@@ -812,7 +786,7 @@
       el.resPenCount.textContent = String(entry.penalties);
       el.resPenSec.textContent = String(entry.penaltyMs/1000);
       el.resFinal.textContent = formatMs(entry.finalMs);
-      el.rankLine.textContent = `You placed #${rank}${source==='local'?' (offline)':''}.`;
+      el.rankLine.textContent = `You placed #${rank}.`;
       el.rankLine.classList.remove('hidden');
 
       renderLeaderboard(el.leaderboardHost, list, entry);
@@ -880,9 +854,9 @@
 
     async function openAdmin(){
       if (game.running && !game.paused) togglePause();
-      el.adminSubCount.textContent = String(loadSubmissions().length);
       const { total } = await fetchGlobalLeaderboard(1000);
       el.adminLbCount.textContent = String(total);
+      el.openSheetLink.href = GOOGLE_SHEET_URL;
       el.adminModal.classList.remove('hidden');
     }
     el.closeAdminBtn.addEventListener('click', ()=>{
@@ -890,37 +864,13 @@
       if (game.running && game.paused) togglePause();
     });
 
-    // Leads CSV (local only; includes Email)
-    el.downloadFormBtn.addEventListener('click', ()=>{
-      if (!requireAdmin()) return;
-      const subs = loadSubmissions();
-      const headers = ["ID","Created At","First Name","Last Name","Username","Email","Language","Country","Diver Level","Opt-In"];
-      const rows = subs.map(s => [
-        s.id || "",
-        s.createdAt ? new Date(s.createdAt).toISOString() : "",
-        s.firstName || "",
-        s.lastName || "",
-        s.username || "",
-        s.email || "",
-        s.language || "",
-        s.country || "",
-        s.diverLevel || "",
-        s.optIn ? "YES" : "NO"
-      ]);
-      const csv = [headers, ...rows].map(r => r.map(csvEscape).join(',')).join('\r\n');
-      const bom = '\uFEFF';
-      const blob = new Blob([bom+csv], {type:'text/csv;charset=utf-8;'});
-      downloadBlob(blob, 'padi_form_submissions.csv');
-    });
-
-    // Clear GLOBAL leaderboard
+    // Clear GLOBAL leaderboard (server-side)
     el.adminClearLbBtn.addEventListener('click', async ()=>{
       if (!requireAdmin()) return;
       if (!confirm('Clear the GLOBAL leaderboard on the server and return to the start screen?')) return;
       const ok = await clearGlobalLeaderboard();
       if (!ok){
-        resetLocalLeaderboard();
-        alert('Could not clear the server leaderboard. Local fallback cleared.');
+        alert('Could not clear the server leaderboard. Check ADMIN_SECRET in the front end and Apps Script.');
       } else {
         alert('Global leaderboard cleared.');
       }
@@ -935,7 +885,6 @@
       if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(code)) e.preventDefault();
       if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD"].includes(code)) game.keys.add(code);
       if (code==='KeyP') togglePause();
-      // NEW: Restart shortcut (R)
       if (code==='KeyR'){
         if (confirm('Restart and return to the form? Your current run will be lost.')) {
           endAndReturnToForm();
@@ -958,7 +907,7 @@
     function togglePause(){ game.paused = !game.paused; el.pauseBtn.textContent = game.paused ? 'Resume' : 'Pause'; }
     el.pauseBtn.addEventListener('click', togglePause);
 
-    // NEW: Restart button -> back to form (discard run)
+    // Restart button -> back to form (discard run)
     el.restartBtn.addEventListener('click', ()=>{
       if (!confirm('Restart and return to the form? Your current run will be lost.')) return;
       endAndReturnToForm();
@@ -974,7 +923,10 @@
     // =========================
     function endAndReturnToForm(){
       game.running=false;
-      el.resultsModal.classList.add('hidden'); el.leaderboardModal.classList.add('hidden'); el.adminModal.classList.add('hidden'); el.challengeModal.classList.add('hidden');
+      document.getElementById('results-modal').classList.add('hidden');
+      document.getElementById('leaderboard-modal').classList.add('hidden');
+      document.getElementById('admin-modal').classList.add('hidden');
+      document.getElementById('challenge-modal').classList.add('hidden');
       el.gameScreen.classList.add('hidden'); el.formCard.classList.remove('hidden');
     }
     function isValidEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || ""); }
@@ -983,8 +935,6 @@
     function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
     function dist2(ax,ay,bx,by){ const dx=ax-bx, dy=ay-by; return dx*dx+dy*dy; }
     function circleHit(ax,ay,ar, bx,by,br){ return dist2(ax,ay,bx,by) <= (ar+br)*(ar+br); }
-    function csvEscape(v){ let s=v==null?'':String(v); if (s.includes('"')||s.includes(',')||s.includes('\n')||s.includes('\r')) s='"'+s.replace(/"/g,'""')+'"'; return s; }
-    function downloadBlob(blob, filename){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 0); }
   })();
   </script>
 </body>
