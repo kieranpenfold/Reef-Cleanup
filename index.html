@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PADI Reef Clean-up — Web Game</title>
+  <style>
+    :root{
+      --bg: #041a22;
+      --deep: #031219;
+      --panel: rgba(255,255,255,.06);
+      --panel-strong: rgba(255,255,255,.12);
+      --accent: #00c2d1;
+      --ok:#63d471;
+      --warn:#ff6b6b;
+      --text:#e6f2f7;
+      --muted:#9fb3bd;
+      --shadow: 0 8px 24px rgba(0,0,0,.35);
+      --radius: 14px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(160% 120% at 50% -20%, #073949 0%, #052733 40%, var(--deep) 70%) fixed;
+      background-color: var(--bg);
+    }
+    a{color:var(--accent)}
+    h1,h2,h3{margin:0 0 .5rem}
+    .container{max-width:1100px;margin:0 auto;padding:16px}
+    .card{
+      background:var(--panel);
+      border:1px solid var(--panel-strong);
+      border-radius:var(--radius);
+      padding:16px;box-shadow:var(--shadow);backdrop-filter: blur(6px);
+    }
+    .heading{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}
+    .badge{display:inline-block;padding:.15rem .5rem;border:1px solid var(--panel-strong);border-radius:999px;font-size:.8rem;color:var(--muted)}
+    .grid{display:grid;gap:12px;grid-template-columns: repeat(12, 1fr)}
+    .col-6{grid-column: span 6}.col-4{grid-column: span 4}.col-12{grid-column: span 12}
+    @media (max-width: 860px){.col-6,.col-4{grid-column: span 12}}
+    label{display:flex;flex-direction:column;gap:.35rem;font-weight:600}
+    input[type="text"], select{
+      width:100%; font-size:1rem; padding:.7rem .8rem;
+      background:#051b23; color:var(--text);
+      border:1px solid var(--panel-strong); border-radius:10px; outline:none;
+    }
+    input[type="text"]:focus, select:focus{border-color:var(--accent)}
+    .checkbox{flex-direction:row;align-items:center;font-weight:500}
+    .checkbox input{transform: translateY(1px)}
+    button{appearance:none;border:0;cursor:pointer;padding:.8rem 1rem;border-radius:10px;font-weight:700}
+    .btn-primary{background:var(--accent);color:#00292f}
+    .btn-ghost{background:transparent;border:1px solid var(--panel-strong);color:var(--text)}
+    .btn-danger{background:var(--warn);color:white}
+    .btn-small{padding:.5rem .7rem;font-weight:600}
+    .actions{display:flex;gap:.6rem;flex-wrap:wrap}
+    .muted{color:var(--muted)} .hidden{display:none !important} .spacer{height:12px}
+
+    /* Game Screen */
+    #game-screen{position:relative;margin-top:16px}
+    .hud{
+      display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+      background:var(--panel);
+      border:1px solid var(--panel-strong);
+      border-radius:12px;
+      padding:.6rem .8rem;margin-bottom:.6rem;
+    }
+    .hud .chip{
+      background:#06222b;border:1px solid var(--panel-strong);
+      padding:.4rem .55rem;border-radius:999px;font-size:.9rem;
+    }
+    #game{
+      width:100%;
+      height:min(72vh, 760px);
+      display:block;
+      background:linear-gradient(#083a4a, #03232c 60%, #02171d);
+      border-radius:12px;border:1px solid var(--panel-strong);
+      touch-action: none; /* mobile dragging */
+    }
+    .right{margin-left:auto}
+
+    /* Modals */
+    .modal{
+      position:fixed;inset:0;
+      background:rgba(0,0,0,.72); /* darker backdrop so nothing shows through */
+      display:flex;align-items:center;justify-content:center;padding:18px;z-index:20
+    }
+    .modal .dialog{
+      width:min(900px, 96vw);max-height:90vh; overflow:auto;
+      background:#0a222b; /* fully opaque dialog */
+      border:1px solid rgba(255,255,255,.14);
+      border-radius:16px; padding:14px 14px 18px; box-shadow:var(--shadow)
+    }
+
+    /* Fully opaque leaderboards */
+    .table-wrap{
+      background: #051b23;  /* solid, not transparent */
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .table-wrap table{width:100%;border-collapse:collapse;background:transparent}
+    .table-wrap th, .table-wrap td{padding:.6rem;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+    .table-wrap thead th{font-size:.9rem;color:var(--muted);font-weight:700;background: rgba(255,255,255,.06)}
+    .table-wrap tbody tr:nth-child(even){background: rgba(255,255,255,.04)}
+    .table-wrap tbody tr.me{background: rgba(0,194,209,.18) !important}
+
+    footer{margin:24px 0 36px;text-align:center;color:var(--muted);font-size:.9rem}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- FORM -->
+    <section id="form-card" class="card">
+      <div class="heading">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 20c3.5-2.2 6.3-3 9-3s5.5.8 9 3c-3.5-6-7.3-9-9-9s-5.5 3-9 9Z" stroke="#00c2d1" stroke-width="1.5" fill="none"/>
+          <circle cx="12" cy="7" r="3.25" stroke="#00c2d1" stroke-width="1.5" fill="none"/>
+        </svg>
+        <h1>PADI Reef Clean‑up</h1>
+        <span class="badge">Collect debris • Avoid marine life • Fastest time wins</span>
+      </div>
+
+      <form id="player-form">
+        <div class="grid">
+          <label class="col-6">First name
+            <input type="text" name="firstName" autocomplete="given-name" required />
+          </label>
+          <label class="col-6">Last name
+            <input type="text" name="lastName" autocomplete="family-name" required />
+          </label>
+          <label class="col-6">Username (leaderboard)
+            <input type="text" name="username" inputmode="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_\-]{3,20}" placeholder="e.g., ReefRunner" required />
+          </label>
+          <label class="col-6">Language
+            <select name="language" id="languageSelect" required></select>
+          </label>
+          <label class="col-6">Country
+            <select name="country" id="countrySelect" required></select>
+          </label>
+          <label class="col-6">Diver level
+            <select name="diverLevel" id="diverSelect" required></select>
+          </label>
+          <label class="checkbox col-12">
+            <input type="checkbox" name="optIn" />
+            <span class="muted">I agree to receive emails about PADI updates and opportunities.</span>
+          </label>
+        </div>
+
+        <div class="spacer"></div>
+        <div class="actions">
+          <button type="submit" class="btn-primary">Continue</button>
+          <span class="muted">Use arrow keys / WASD on desktop, or drag on mobile.</span>
+        </div>
+      </form>
+    </section>
+
+    <!-- GAME -->
+    <section id="game-screen" class="hidden">
+      <div class="hud">
+        <span class="chip">Timer: <strong id="hud-timer">00:00.000</strong></span>
+        <span class="chip">Debris left: <strong id="hud-debris">0</strong></span>
+        <span class="chip">Penalties: <strong id="hud-penalties">0</strong> <span class="muted">(+<span id="hud-pen-sec">3</span>s each)</span></span>
+        <span class="right"></span>
+        <button id="pauseBtn" class="btn-ghost btn-small">Pause</button>
+        <button id="showLeaderboardBtn" class="btn-ghost btn-small">Leaderboard</button>
+        <button id="adminBtn" class="btn-ghost btn-small" title="Admin (password protected)">Admin</button>
+      </div>
+      <canvas id="game" aria-label="Reef clean-up game area"></canvas>
+    </section>
+  </div>
+
+  <!-- PLEDGE / CHALLENGE MODAL -->
+  <section id="challenge-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="dialog">
+      <h2>Join the Mission</h2>
+      <p style="line-height:1.6">
+        <strong>PADI</strong> are on a mission to help clean up our oceans and we need your help.<br/>
+        Do you accept the challenge to both <em>Seek Adventure</em> and <em>Save Our Oceans</em>?
+      </p>
+      <div class="actions">
+        <button id="acceptChallengeBtn" class="btn-primary" type="button">I Accept the Challenge</button>
+        <button id="declineChallengeBtn" class="btn-ghost" type="button">Go Back</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="dialog">
+      <h2>Dive Complete</h2>
+      <p class="muted">Awesome work! Here are your results.</p>
+      <div class="grid" style="margin:.5rem 0 1rem">
+        <div class="card col-4">
+          <div class="muted">Raw time</div>
+          <div id="res-raw" style="font-size:1.25rem;font-weight:800">—</div>
+        </div>
+        <div class="card col-4">
+          <div class="muted">Penalties</div>
+          <div style="display:flex;gap:.4rem;align-items:center">
+            <div id="res-pen-count" style="font-size:1.25rem;font-weight:800">—</div>
+            <span class="muted">× <span id="res-pen-sec">3</span>s</span>
+          </div>
+        </div>
+        <div class="card col-4">
+          <div class="muted">Final time</div>
+          <div id="res-final" style="font-size:1.4rem;font-weight:900;color:var(--accent)">—</div>
+        </div>
+      </div>
+
+      <div id="rank-line" class="pill hidden"></div>
+      <div class="spacer"></div>
+
+      <h3>Leaderboard</h3>
+      <p class="muted" style="margin-top:-.4rem">Usernames & final times (top 10 highlighted; your entry marked).</p>
+      <div id="leaderboardHost"></div>
+
+      <div class="spacer"></div>
+      <div class="actions">
+        <button id="playAgainBtn" class="btn-primary">Play Again</button>
+        <button id="backToStartBtn" class="btn-ghost">Back to Start</button>
+        <button id="closeResultsBtn" class="btn-ghost">Close</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD ONLY -->
+  <section id="leaderboard-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="dialog">
+      <div style="display:flex;align-items:center;gap:.6rem;justify-content:space-between">
+        <h2>Leaderboard</h2>
+        <div class="actions">
+          <button id="closeLbBtn" class="btn-ghost btn-small">Close</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div id="leaderboardHost2"></div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="admin-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="dialog">
+      <div style="display:flex;align-items:center;gap:.6rem;justify-content:space-between">
+        <h2>Admin</h2>
+        <button id="closeAdminBtn" class="btn-ghost btn-small">Close</button>
+      </div>
+      <p class="muted" style="margin-top:.4rem">Password protected area. Download form data and manage the leaderboard.</p>
+
+      <div class="grid" style="margin-top:.6rem">
+        <div class="card col-6">
+          <div class="muted">Form submissions</div>
+          <div style="font-size:1.2rem;font-weight:800" id="adminSubCount">0</div>
+          <div class="actions" style="margin-top:.5rem">
+            <button id="downloadFormBtn" class="btn-ghost">Download Leads (CSV for Excel)</button>
+          </div>
+        </div>
+        <div class="card col-6">
+          <div class="muted">Leaderboard entries</div>
+          <div style="font-size:1.2rem;font-weight:800" id="adminLbCount">0</div>
+          <div class="actions" style="margin-top:.5rem">
+            <button id="adminClearLbBtn" class="btn-danger">Clear Leaderboard (Restart)</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="muted" style="margin-top:1rem">Note: All data is stored locally in your browser on this device. Admin session locks after 5 minutes of inactivity.</p>
+    </div>
+  </section>
+
+  <footer class="container muted">Built for cross‑device play. Data is stored locally in your browser.</footer>
+
+  <script>
+  (function(){
+    // =========================
+    // GLOBAL LEADERBOARD CONFIG
+    // =========================
+    const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxTUtcoCSgnVZutHHH5D0D69Or8YKYr4_qmi5ZVCW7Cw4ogvmg20yehPIf-18x2yGya/exec';
+    const ADMIN_BACKEND_SECRET = 'CHANGE_ME_ADMIN_SECRET'; // <- change if you set a different secret in Apps Script
+
+    async function api(action, payload = {}) {
+      if (!BACKEND_URL) return { ok:false, error:'no_backend_url' };
+      try {
+        const res = await fetch(BACKEND_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // no preflight
+          body: JSON.stringify({ action, ...payload })
+        });
+        const text = await res.text();
+        let data; try { data = JSON.parse(text); } catch { data = { ok:false, error:'bad_json', raw:text }; }
+        return data;
+      } catch (e) {
+        return { ok:false, error:'network_error', detail:String(e) };
+      }
+    }
+    async function submitScoreGlobal(entry){
+      const r = await api('submit_score', { score: entry });
+      if (!r.ok) console.warn('Global submit failed; using local fallback', r);
+      return r.ok;
+    }
+    async function fetchGlobalLeaderboard(limit=100){
+      const r = await api('get_leaderboard', { limit });
+      if (r.ok) return { list: r.leaderboard || [], total: r.total || (r.leaderboard||[]).length, source:'global' };
+      return { list: loadLocalLeaderboard(), total: loadLocalLeaderboard().length, source:'local' }; // fallback
+    }
+    async function clearGlobalLeaderboard(){
+      const r = await api('clear_leaderboard', { adminSecret: ADMIN_BACKEND_SECRET });
+      if (!r.ok) console.warn('Global clear failed; clearing local fallback', r);
+      return r.ok;
+    }
+
+    // =========================
+    // Data Lists
+    // =========================
+    const LANGUAGE_VALUES = [
+      "ARABIC","CHINESE SIMPLIFIED","CHINESE TRADITIONAL","DUTCH","ENGLISH","FRENCH","GERMAN","ITALIAN","KOREAN","PORTUGUESE","SPANISH","THAI"
+    ];
+    const COUNTRY_VALUES = [
+"AFGHANISTAN","ALBANIA","ALGERIA","ANDORRA","ANGOLA","ANGUILLA","ANTIGUA AND BARBUDA","ARGENTINA","ARMENIA","ARUBA","ASCENSION ISLAND","AUSTRALIA","AUSTRIA","AZERBAIJAN","AZORES","BAHAMAS","BAHRAIN","BANGLADESH","BARBADOS","BELARUS","BELGIUM","BELIZE","BENIN","BERMUDA","BOLIVIA","BONAIRE","BOSNIA","BOSNIA AND HERZEGOVINA","BOTSWANA","BRAZIL","BRUNEI","BULGARIA","BUNAKEN ISLANDMANADO","BURMA","CAMBODIA","CAMEROON","CANADA","CANARY ISLANDS","CAPE VERDE","CAYMAN ISLANDS","CENTRAL AFRICA REPUBLIC","CHAGOS","CHILE","CHINA","COLOMBIA","COMOROS","CONGO","COOK ISLANDS","CORSICA","COSTA RICA","CROATIA","CURACAO","CYPRUS","CZECH REPUBLIC","DENMARK","DJIBOUTI","DOMINICA","DOMINICAN REPUBLIC","EAST TIMOR","ECUADOR","EGYPT","EL SALVADOR","ENGLAND","EQUATORIAL GUINEA","ERITREA","ESTONIA","ESWATINI","ETHIOPIA","FALKLAND ISLANDS","FAROE ISLANDS","FIJI ISLANDS","FINLAND","FRANCE","FRENCH GUIANA","FRENCH POLYNESIA","GABON","GEORGIA","GERMANY","GHANA","GIBRALTAR","GREAT BRITAIN","GREECE","GREENLAND","GRENADA","GUADELOUPE","GUATEMALA","GUINEA","GUYANA","HAITI","HONDURAS","HONG KONG","HUNGARY","ICELAND","ILE DE LA REUNION","INDIA","INDONESIA","IRAQ","IRELAND","ISRAEL","ITALY","IVORY COAST","JAMAICA","JAPAN","JORDAN","KAZAKHSTAN","KENYA","KIRIBATI","KOSOVO","KUWAIT","KYRGYZSTAN","LAOS","LATVIA","LEBANON","LIBERIA","LIBYA","LIECHTENSTEIN","LITHUANIA","LUXEMBOURG","MACAO","MACAO CHINA","MACAU","MACEDONIA","MADAGASCAR","MADEIRA ISLANDS","MALAWI","MALAYSIA","MALDIVES","MALTA","MARIANA ISLANDS","MARTINIQUE","MAURITANIA","MAURITIUS","MAYOTTE","MEXICO","MIDWAY ISLAND","MOLDOVA","MONACO","MONGOLIA","MONTENEGRO","MONTSERRAT","MOROCCO","MOZAMBIQUE","MYANMAR","NAMIBIA","NAURU","NEPAL","NETHERLANDS","NETHERLANDS ANTILLES","NEW CALEDONIA","NEW ZEALAND","NICARAGUA","NIGERIA","NIUE ISLAND","NORTHERN IRELAND","NORWAY","OMAN","PAKISTAN","PALAU","PALESTINE","PANAMA","PAPUA NEW GUINEA","PARAGUAY","PERU","PHILIPPINES","POLAND","PORTUGAL","PUERTO RICO","QATAR","QUATAR","REPUBLIC OF YEMEN","REUNION","ROMANIA","RUSSIA","SABA","SAMOA","SAN MARINO","SAO TOME E PRINCIPE","SAUDI ARABIA","SENEGAL","SERBIA","SEYCHELLES","SIERRA LEONE","SINGAPORE","SLOVAKIA","SLOVENIA","SOLOMON ISLANDS","SOUTH AFRICA","SOUTH KOREA","SPAIN","SRI LANKA","ST BARTHELEMY","ST EUSTATIUS","ST HELENA ISLAND - SOUTH ATLANTIC OCEAN","ST KITTS & NEVIS","ST LUCIA","ST MAARTEN","ST MARTIN","ST VINCENT AND THE GRENADINES","SUDAN","SURINAME","SWEDEN","SWITZERLAND","TAIWAN","TAJIKISTAN","TANZANIA","THAILAND","TIMOR","TONGA","TRINIDAD & TOBAGO","TUNISIA","TURKEY","TURKMENISTAN","TURKS AND CAICOS ISLANDS","TUVALU","UGANDA","UKRAINE","UNITED ARAB EMIRATES","UNITED STATES","URUGUAY","UZBEKISTAN","VANUATU","VENEZUELA","VIETNAM","VIRGIN ISLANDS (BRITISH)","WALLIS AND FUTUNA","ZAMBIA","ZIMBABWE"
+    ];
+    const DIVER_LEVEL_VALUES = [
+"Advanced Freediver","Advanced Open Water","Adventure Diver","Basic Freediver","Bubble Maker","Discover Scuba Diving","Divemaster","Freediver","Junior Advanced Open Water","Junior Adventure Diver","Junior Master Scuba Diver","Junior Open Water","Junior Rescue","Junior Scuba Diver","Master Freediver","Master Scuba Diver","National Geographic Junior Open Water","National Geographic Open Water","Open Water","PADI Seal Team","Rescue Diver","Scuba Diver","Skin Diver","Alumni Member","Assistant Instructor","Boat","Course Director","Dive Center","Divemaster","EFR Center","EFR Phase 2 Instructor","Five Star Dive Center","Five Star Dive Resort","Five Star IDC","Five Star IDC Resort","Freediver Core","IDC Staff Instructor","Limited Field Specialty Instructor","Master Instructor","Master Scuba Diver Trainer","No Credential","Open Water Scuba Instructor","Pre-Member","Recreation Center","Resort","Underwater Instructor","University IRRA members"
+    ];
+    const DIVER_LEVEL_UNIQUE = [...new Set(DIVER_LEVEL_VALUES)];
+
+    // =========================
+    // DOM
+    // =========================
+    const el = {
+      formCard: document.getElementById('form-card'),
+      form: document.getElementById('player-form'),
+      language: document.getElementById('languageSelect'),
+      country: document.getElementById('countrySelect'),
+      diver: document.getElementById('diverSelect'),
+      gameScreen: document.getElementById('game-screen'),
+      canvas: document.getElementById('game'),
+      hudTimer: document.getElementById('hud-timer'),
+      hudDebris: document.getElementById('hud-debris'),
+      hudPen: document.getElementById('hud-penalties'),
+      hudPenSec: document.getElementById('hud-pen-sec'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      showLeaderboardBtn: document.getElementById('showLeaderboardBtn'),
+      adminBtn: document.getElementById('adminBtn'),
+
+      challengeModal: document.getElementById('challenge-modal'),
+      acceptChallengeBtn: document.getElementById('acceptChallengeBtn'),
+      declineChallengeBtn: document.getElementById('declineChallengeBtn'),
+
+      resultsModal: document.getElementById('results-modal'),
+      resRaw: document.getElementById('res-raw'),
+      resPenCount: document.getElementById('res-pen-count'),
+      resPenSec: document.getElementById('res-pen-sec'),
+      resFinal: document.getElementById('res-final'),
+      rankLine: document.getElementById('rank-line'),
+      playAgainBtn: document.getElementById('playAgainBtn'),
+      backToStartBtn: document.getElementById('backToStartBtn'),
+      closeResultsBtn: document.getElementById('closeResultsBtn'),
+      leaderboardHost: document.getElementById('leaderboardHost'),
+
+      leaderboardModal: document.getElementById('leaderboard-modal'),
+      leaderboardHost2: document.getElementById('leaderboardHost2'),
+      closeLbBtn: document.getElementById('closeLbBtn'),
+
+      adminModal: document.getElementById('admin-modal'),
+      closeAdminBtn: document.getElementById('closeAdminBtn'),
+      adminSubCount: document.getElementById('adminSubCount'),
+      adminLbCount: document.getElementById('adminLbCount'),
+      downloadFormBtn: document.getElementById('downloadFormBtn'),
+      adminClearLbBtn: document.getElementById('adminClearLbBtn'),
+    };
+
+    // Populate selects
+    function fillSelect(select, arr, defaultValue){
+      const opts = arr.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      select.innerHTML = opts;
+      if (defaultValue && arr.includes(defaultValue)) select.value = defaultValue;
+    }
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    fillSelect(el.language, LANGUAGE_VALUES, "ENGLISH");
+    fillSelect(el.country, COUNTRY_VALUES);
+    fillSelect(el.diver, DIVER_LEVEL_UNIQUE);
+
+    // =========================
+    // Local storage (profiles/leads + offline fallback)
+    // =========================
+    const LB_KEY = "padiReefCleanup_leaderboard_local";
+    const PROFILE_KEY = "padiReefCleanup_lastProfile_v2";
+    const SUBMISSIONS_KEY = "padiReefCleanup_formSubmissions_v1";
+    function safeSet(k,v){ try{ localStorage.setItem(k,v);}catch{} }
+    function loadLocalLeaderboard(){ try{ return JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch{ return []; } }
+    function saveLocalLeaderboard(list){ safeSet(LB_KEY, JSON.stringify(list)); }
+    function resetLocalLeaderboard(){ safeSet(LB_KEY, JSON.stringify([])); }
+    function saveProfile(p){ safeSet(PROFILE_KEY, JSON.stringify(p)); }
+    function loadProfile(){ try{ return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null; }catch{ return null; } }
+    function loadSubmissions(){ try{ return JSON.parse(localStorage.getItem(SUBMISSIONS_KEY)) || []; }catch{ return []; } }
+    function saveSubmissions(list){ safeSet(SUBMISSIONS_KEY, JSON.stringify(list)); }
+
+    // Prefill previous profile (UX)
+    const prev = loadProfile();
+    if (prev){
+      ['firstName','lastName','username'].forEach(n=>{ if (prev[n]) el.form.elements[n].value = prev[n]; });
+      if (LANGUAGE_VALUES.includes(prev.language)) el.language.value = prev.language;
+      if (COUNTRY_VALUES.includes(prev.country)) el.country.value = prev.country;
+      if (DIVER_LEVEL_UNIQUE.includes(prev.diverLevel)) el.diver.value = prev.diverLevel;
+      if (prev.optIn) el.form.elements['optIn'].checked = true;
+    }
+
+    // =========================
+    // Game State
+    // =========================
+    const game = {
+      running:false, paused:false,
+      width:0, height:0, dpr:(window.devicePixelRatio||1),
+      ctx:null,
+      player:null,
+      debris:[], creatures:[], effects:[], bubbles:[], reefShapes:[],
+      lightTick:0,
+      keys:new Set(),
+      pointer:{active:false,id:null,x:0,y:0},
+      startTs:0, lastStepTs:0, elapsedMs:0,
+      penalties:0, penaltyMs:3000, totalDebris:0,
+      profile:null,
+      admin:{ authedUntil:0, lockoutUntil:0, attempts:0 },
+      pendingProfile:null,
+      inputSetup:false
+    };
+
+    // =========================
+    // Form -> Challenge modal
+    // =========================
+    el.form.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(el.form).entries());
+      const profile = {
+        firstName: (data.firstName||'').trim(),
+        lastName: (data.lastName||'').trim(),
+        username: (data.username||'').trim(),
+        language: data.language,
+        country: data.country,
+        diverLevel: data.diverLevel,
+        optIn: !!data.optIn,
+        createdAt: Date.now()
+      };
+      if (!profile.firstName || !profile.lastName || !profile.username){
+        alert('Please complete your first name, last name, and username.');
+        return;
+      }
+      if (!/^[A-Za-z0-9_\-]{3,20}$/.test(profile.username)){
+        alert('Username must be 3–20 characters: letters, numbers, underscore or hyphen.');
+        return;
+      }
+      game.pendingProfile = profile;
+      el.challengeModal.classList.remove('hidden');
+    });
+    el.acceptChallengeBtn.addEventListener('click', ()=>{
+      if (!game.pendingProfile) return;
+      el.challengeModal.classList.add('hidden');
+      const subs = loadSubmissions();
+      subs.push({...game.pendingProfile, id: 'sub_' + Date.now() + '_' + Math.floor(Math.random()*1e6)});
+      saveSubmissions(subs);
+      saveProfile(game.pendingProfile);
+      startGame(game.pendingProfile);
+      game.pendingProfile = null;
+    });
+    el.declineChallengeBtn.addEventListener('click', ()=> el.challengeModal.classList.add('hidden'));
+
+    // =========================
+    // Canvas / Input
+    // =========================
+    function setupCanvas(){
+      const c = el.canvas;
+      game.ctx = c.getContext('2d');
+      fitCanvas();
+      if (!game.inputSetup){
+        window.addEventListener('resize', fitCanvas);
+        window.addEventListener('keydown', onKeyDown, {passive:false});
+        window.addEventListener('keyup', onKeyUp);
+        c.addEventListener('pointerdown', onPointerDown);
+        c.addEventListener('pointermove', onPointerMove);
+        c.addEventListener('pointerup', onPointerUp);
+        c.addEventListener('pointercancel', onPointerUp);
+        c.addEventListener('pointerleave', onPointerUp);
+        game.inputSetup = true;
+      }
+    }
+    function fitCanvas(){
+      const c = el.canvas, dpr=(window.devicePixelRatio||1);
+      game.dpr=dpr;
+      const cssW=c.clientWidth, cssH=c.clientHeight;
+      c.width=Math.max(1, Math.floor(cssW*dpr));
+      c.height=Math.max(1, Math.floor(cssH*dpr));
+      if (game.ctx){ game.ctx.setTransform(dpr,0,0,dpr,0,0); }
+      game.width=cssW; game.height=cssH;
+    }
+
+    function startGame(profile){
+      el.formCard.classList.add('hidden');
+      el.gameScreen.classList.remove('hidden');
+      game.profile=profile;
+      game.penalties=0; game.elapsedMs=0; game.effects=[];
+      game.paused=false; game.running=true;
+      game.penaltyMs=3000; el.hudPenSec.textContent=String(game.penaltyMs/1000);
+
+      setupCanvas();
+      initWorld();
+
+      el.hudDebris.textContent=String(game.debris.length);
+      el.hudTimer.textContent='00:00.000';
+      el.hudPen.textContent='0';
+
+      game.startTs=performance.now(); game.lastStepTs=game.startTs;
+      loop(game.startTs);
+    }
+
+    // =========================
+    // World
+    // =========================
+    function initWorld(){
+      const W=game.width, H=game.height;
+      game.player={ x:W*0.12, y:H*0.6, r:14, speed:220, vx:0, vy:0, hitCooldown:0, flash:0 };
+
+      game.debris=[]; game.creatures=[]; game.effects=[];
+      game.bubbles=[]; game.reefShapes=[]; game.lightTick=0;
+
+      buildReefShapes(W,H);
+
+      const bubbleCount=Math.round(Math.max(40,(W*H)/30000));
+      for (let i=0;i<bubbleCount;i++){
+        game.bubbles.push({ x:Math.random()*W, y:Math.random()*H, r:Math.random()*2+1, s:Math.random()*20+20 });
+      }
+
+      const debrisCount = clamp(Math.round((W*H)/25000), 18, 50);
+      const margin=32;
+      for (let i=0;i<debrisCount;i++){
+        let tries=0;
+        while(tries++<60){
+          const r=rand(8,14), x=rand(margin,W-margin), y=rand(margin+20,H-margin);
+          if (dist2(x,y, game.player.x,game.player.y) < 200*200) continue;
+          if (game.debris.some(d => dist2(x,y,d.x,d.y) < (r+d.r+20)*(r+d.r+20))) continue;
+          game.debris.push({x,y,r,type:Math.floor(Math.random()*3), collected:false}); break;
+        }
+      }
+      game.totalDebris=game.debris.length;
+
+      const speciesList=['fish','turtle','ray','shark','jelly'];
+      const creatureCount = clamp(Math.round(game.totalDebris*1.5), 24, 90);
+      for (let i=0;i<creatureCount;i++){
+        const species=speciesList[i%speciesList.length];
+        const speed=(species==='turtle')?rand(60,110):(species==='ray')?rand(90,160):(species==='shark')?rand(180,260):(species==='jelly')?rand(40,90):rand(110,190);
+        const angle=rand(0,Math.PI*2);
+        const r=(species==='shark')?rand(16,22):(species==='turtle'||species==='ray')?rand(14,20):(species==='jelly')?rand(16,22):rand(12,18);
+        game.creatures.push({
+          species,
+          x:rand(r+10,W-r-10),
+          y:rand(r+10,H-r-10),
+          r,
+          vx:Math.cos(angle)*speed,
+          vy:Math.sin(angle)*speed,
+          speed,
+          wiggle:rand(0,Math.PI*2),
+          wiggleSpeed:rand(.8,2.0),
+          drift: species==='jelly' ? (Math.random()>.5?1:-1)*(rand(8,18)) : 0
+        });
+      }
+    }
+    function buildReefShapes(W,H){
+      for (let i=0;i<3;i++){
+        game.reefShapes.push({y:H-(40+i*40), h:60+i*30, noise:Math.random()*1000, shade:i});
+      }
+    }
+
+    // =========================
+    // Loop
+    // =========================
+    function loop(ts){
+      if (!game.running) return;
+      let dt=(ts-game.lastStepTs)/1000; if (dt>0.05) dt=0.05; game.lastStepTs=ts;
+      if (!game.paused){ update(dt); render(); }
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt){
+      game.elapsedMs += dt*1000;
+
+      const p=game.player; let ax=0, ay=0;
+      if (game.keys.has('ArrowLeft') || game.keys.has('KeyA')) ax -= 1;
+      if (game.keys.has('ArrowRight') || game.keys.has('KeyD')) ax += 1;
+      if (game.keys.has('ArrowUp') || game.keys.has('KeyW')) ay -= 1;
+      if (game.keys.has('ArrowDown') || game.keys.has('KeyS')) ay += 1;
+
+      if (game.pointer.active){
+        const dx=game.pointer.x-p.x, dy=game.pointer.y-p.y, len=Math.hypot(dx,dy);
+        if (len>6){ ax=dx/len; ay=dy/len; } else { ax=ay=0; }
+      }
+      if (ax||ay){ const len=Math.hypot(ax,ay); ax/=len; ay/=len; }
+      p.vx=ax*p.speed; p.vy=ay*p.speed;
+      p.x=clamp(p.x + p.vx*dt, p.r, game.width-p.r);
+      p.y=clamp(p.y + p.vy*dt, p.r+10, game.height-p.r);
+      if (p.hitCooldown>0) p.hitCooldown -= dt*1000;
+      if (p.flash>0) p.flash -= dt*1000;
+
+      for (const c of game.creatures){
+        c.wiggle += c.wiggleSpeed*dt;
+        if (c.species==='jelly'){ c.vx=Math.sin(c.wiggle*0.8)*(c.drift*0.6); c.vy=-Math.abs(Math.cos(c.wiggle*0.5))*(c.speed*0.3); }
+        else {
+          const vlen=Math.hypot(c.vx,c.vy)||1;
+          let nx=c.vx/vlen, ny=c.vy/vlen;
+          const ang=Math.atan2(ny,nx)+Math.sin(c.wiggle)*0.02;
+          c.vx=Math.cos(ang)*c.speed; c.vy=Math.sin(ang)*c.speed;
+        }
+        c.x += c.vx*dt; c.y += c.vy*dt;
+        const rr=c.r;
+        if (c.x<rr){ c.x=rr; c.vx=Math.abs(c.vx); } else if (c.x>game.width-rr){ c.x=game.width-rr; c.vx=-Math.abs(c.vx); }
+        if (c.y<rr+6){ c.y=rr+6; c.vy=Math.abs(c.vy); } else if (c.y>game.height-rr){ c.y=game.height-rr; c.vy=-Math.abs(c.vy); }
+      }
+
+      for (const d of game.debris){
+        if (!d.collected && circleHit(p.x,p.y,p.r, d.x,d.y,d.r)){
+          d.collected=true; game.effects.push({type:'text',x:d.x,y:d.y-8,life:800,text:'+1',color:'#63d471'});
+        }
+      }
+
+      for (const c of game.creatures){
+        if (circleHit(p.x,p.y,p.r, c.x,c.y,c.r) && p.hitCooldown<=0){
+          game.penalties += 1; p.hitCooldown=900; p.flash=250;
+          game.effects.push({type:'text', x:p.x, y:p.y-12, life:900, text:`+${game.penaltyMs/1000}s`, color:'#ff6b6b'});
+        }
+      }
+
+      for (const e of game.effects){ e.life -= dt*1000; }
+      game.effects = game.effects.filter(e=>e.life>0);
+
+      for (const b of game.bubbles){ b.y -= (b.s*dt)*0.5; if (b.y<-10){ b.x=Math.random()*game.width; b.y=game.height+Math.random()*40; } }
+
+      el.hudTimer.textContent = formatMs(game.elapsedMs);
+      const left = game.debris.filter(d=>!d.collected).length;
+      el.hudDebris.textContent = String(left);
+      el.hudPen.textContent = String(game.penalties);
+
+      if (left===0) finishRun();
+    }
+
+    function render(){
+      const ctx=game.ctx, W=game.width, H=game.height;
+      ctx.clearRect(0,0,W,H);
+      const g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#0b4e60'); g.addColorStop(.6,'#083949'); g.addColorStop(1,'#062532');
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+      game.lightTick += 0.015; ctx.save(); ctx.globalAlpha = 0.06;
+      for (let i=0;i<6;i++){
+        const x=(i/6)*W + Math.sin(game.lightTick+i)*40;
+        const width=100 + Math.sin(game.lightTick*0.7+i)*40;
+        const grad=ctx.createLinearGradient(x,0, x+width, H*0.7);
+        grad.addColorStop(0,'rgba(255,255,255,0.35)'); grad.addColorStop(1,'rgba(255,255,255,0)');
+        ctx.fillStyle=grad;
+        ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+width,0); ctx.lineTo(x+width*0.7,H*0.8); ctx.lineTo(x,H*0.8); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+
+      drawReef(ctx);
+
+      ctx.save(); ctx.strokeStyle='rgba(255,255,255,.25)';
+      for (const b of game.bubbles){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.stroke(); }
+      ctx.restore();
+
+      for (const d of game.debris){ if (!d.collected) drawDebris(ctx,d); }
+      for (const c of game.creatures){ drawCreature(ctx,c); }
+      drawDiver(ctx, game.player);
+
+      for (const e of game.effects){
+        if (e.type==='text'){
+          ctx.globalAlpha = Math.max(0, Math.min(1, e.life/900));
+          ctx.fillStyle = e.color || '#fff'; ctx.font='bold 14px system-ui, sans-serif';
+          ctx.fillText(e.text, e.x-8, e.y - (1 - e.life/900)*16); ctx.globalAlpha = 1;
+        }
+      }
+
+      if (game.paused){
+        ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(0,0,W,H);
+        ctx.fillStyle='#e6f2f7'; ctx.font='bold 22px system-ui'; ctx.fillText('Paused', W/2 - 40, H/2);
+      }
+    }
+
+    function drawReef(ctx){
+      const W=game.width, H=game.height;
+      for (const r of game.reefShapes){
+        ctx.fillStyle = r.shade===0 ? '#072f3d' : r.shade===1 ? '#07283a' : '#062235';
+        ctx.beginPath(); ctx.moveTo(0, H - r.h*0.3);
+        const steps=16;
+        for (let i=0;i<=steps;i++){
+          const t=i/steps, x=t*W, y=(H-90)+Math.sin((t*6+r.noise))*14 - r.shade*10;
+          ctx.lineTo(x,y);
+        }
+        ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle='#072b36'; ctx.fillRect(0, H-36, W, 36);
+      drawCoral(ctx, 40, H-36, 60); drawCoral(ctx, 160, H-36, 80); drawCoral(ctx, W-140, H-36, 70);
+    }
+    function drawCoral(ctx, x, baseY, h){
+      ctx.save(); ctx.translate(x, baseY);
+      ctx.fillStyle='#073141';
+      for (let i=0;i<3;i++){
+        const off=i*14; ctx.beginPath(); ctx.moveTo(off,0);
+        ctx.quadraticCurveTo(off-6,-h*.4, off+4,-h); ctx.quadraticCurveTo(off+12,-h*.4, off+4, 0); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle='#094055'; ctx.lineWidth=2;
+      for (let i=0;i<5;i++){ ctx.beginPath(); ctx.moveTo(i*8-12,0); ctx.quadraticCurveTo(i*8-16,-h*.5, i*8-8,-h*.9); ctx.stroke(); }
+      ctx.restore();
+    }
+    function drawDebris(ctx, d){
+      ctx.save(); ctx.translate(d.x,d.y); ctx.rotate((performance.now()/700 + d.x*0.01) % (Math.PI*2));
+      if (d.type===0){ ctx.fillStyle='#9db9c1'; ctx.fillRect(-5,-10,10,20); ctx.fillStyle='#7aa5b0'; ctx.fillRect(-3,-14,6,6); }
+      else if (d.type===1){ ctx.fillStyle='#c0c9cc'; ctx.beginPath(); ctx.ellipse(0,0,10,7,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#96a5aa'; ctx.fillRect(-10,-2,20,4); }
+      else { ctx.fillStyle='#bfe3ed'; ctx.beginPath(); ctx.moveTo(-9,6); ctx.quadraticCurveTo(0,-12, 9,6); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    function drawCreature(ctx, c){
+      ctx.save();
+      const angle=Math.atan2(c.vy,c.vx);
+      ctx.translate(c.x,c.y); if (c.species!=='jelly') ctx.rotate(angle);
+      switch(c.species){
+        case 'fish':
+          ctx.fillStyle='#7fd0f1'; ctx.beginPath(); ctx.ellipse(0,0,c.r, c.r*0.7, 0, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle='#58bfe7'; ctx.beginPath(); ctx.moveTo(-c.r,0); ctx.lineTo(-c.r-10,-6); ctx.lineTo(-c.r-10,6); ctx.closePath(); ctx.fill();
+          ctx.fillStyle='#02222b'; ctx.beginPath(); ctx.arc(c.r*0.45,-2,2,0,Math.PI*2); ctx.fill(); break;
+        case 'turtle':
+          ctx.fillStyle='#6fbf8a'; ctx.beginPath(); ctx.ellipse(0,0,c.r*1.1, c.r*0.9, 0, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle='#8dd2a3'; ctx.beginPath(); ctx.ellipse(0,0,c.r, c.r*0.75, 0, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle='#6fbf8a'; ctx.beginPath(); ctx.ellipse(-6,6,6,3,0,0,Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(6,6,6,3,0,0,Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(c.r*0.95,0,5,4,0,0,Math.PI*2); ctx.fill(); break;
+        case 'ray':
+          ctx.fillStyle='#9eb6d9'; ctx.beginPath();
+          ctx.moveTo(0,-c.r*0.9); ctx.lineTo(c.r*1.2,0); ctx.lineTo(0,c.r*0.9); ctx.lineTo(-c.r*1.2,0);
+          ctx.closePath(); ctx.fill(); ctx.strokeStyle='#7d9dc9'; ctx.lineWidth=2;
+          ctx.beginPath(); ctx.moveTo(-c.r*1.2,0); ctx.lineTo(-c.r*2.0,0); ctx.stroke(); break;
+        case 'shark':
+          ctx.fillStyle='#90a8b5'; ctx.beginPath(); ctx.ellipse(0,0,c.r*1.5, c.r*0.6, 0, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle='#7f97a4'; ctx.beginPath(); ctx.moveTo(-c.r*1.5,0); ctx.lineTo(-c.r*2.0,-6); ctx.lineTo(-c.r*2.0,6); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(-2,-c.r*0.2); ctx.lineTo(10,-c.r*1.0); ctx.lineTo(14,-c.r*0.2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle='#13232b'; ctx.beginPath(); ctx.arc(c.r*0.8,-2,2,0,Math.PI*2); ctx.fill(); break;
+        case 'jelly':
+          ctx.fillStyle='#c8e0ff'; ctx.beginPath(); ctx.ellipse(0,-4,c.r*0.9,c.r*0.6,0,0,Math.PI,true); ctx.lineTo(c.r*0.9,0); ctx.lineTo(-c.r*0.9,0); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle='#a9c9f2'; ctx.lineWidth=1.5;
+          for (let i=-2;i<=2;i++){ ctx.beginPath(); ctx.moveTo(i*3,0); ctx.quadraticCurveTo(i*3 + Math.sin(performance.now()/500 + i)*4, 10, i*3 + Math.cos(performance.now()/600 + i)*3, 20); ctx.stroke(); }
+          break;
+      }
+      ctx.restore();
+    }
+    function drawDiver(ctx,p){
+      ctx.save(); ctx.translate(p.x,p.y); if (p.flash>0){ ctx.globalAlpha=0.35; }
+      ctx.fillStyle='#00c2d1'; ctx.beginPath(); ctx.moveTo(-10,8); ctx.lineTo(-18,14); ctx.lineTo(-6,12); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(10,8); ctx.lineTo(18,14); ctx.lineTo(6,12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#154051'; ctx.beginPath(); ctx.ellipse(0,0,p.r,p.r*0.9,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ffc400'; ctx.fillRect(-6,-p.r-6,12,10);
+      ctx.fillStyle='#d3a800'; ctx.fillRect(-6,-p.r-6,12,3);
+      ctx.fillStyle='#9fd2e0'; ctx.fillRect(-7,-4,14,6);
+      ctx.restore();
+    }
+
+    // =========================
+    // Finish & Leaderboard (GLOBAL)
+    // =========================
+    async function finishRun(){
+      game.running=false;
+      const rawMs=game.elapsedMs, penTotal=game.penalties*game.penaltyMs, finalMs=rawMs+penTotal;
+
+      const entry={
+        username: game.profile.username,
+        firstName: game.profile.firstName,
+        lastName: game.profile.lastName,
+        country: game.profile.country,
+        language: game.profile.language,
+        diverLevel: game.profile.diverLevel,
+        optIn: !!game.profile.optIn,
+        rawMs: Math.round(rawMs),
+        penalties: game.penalties,
+        penaltyMs: game.penaltyMs,
+        finalMs: Math.round(finalMs),
+        debris: game.totalDebris,
+        date: new Date().toISOString()
+      };
+
+      const ok = await submitScoreGlobal(entry);
+      if (!ok){
+        const loc=loadLocalLeaderboard(); loc.push(entry);
+        loc.sort((a,b)=>a.finalMs-b.finalMs); saveLocalLeaderboard(loc.slice(0,100));
+      }
+
+      const { list, source } = await fetchGlobalLeaderboard(100);
+      let idx = list.findIndex(r => r.username===entry.username && r.finalMs===entry.finalMs);
+      if (idx === -1){ const better=list.filter(r=>r.finalMs <= entry.finalMs).length; idx = better; }
+      const rank = idx + 1;
+
+      el.resRaw.textContent = formatMs(entry.rawMs);
+      el.resPenCount.textContent = String(entry.penalties);
+      el.resPenSec.textContent = String(entry.penaltyMs/1000);
+      el.resFinal.textContent = formatMs(entry.finalMs);
+      el.rankLine.textContent = `You placed #${rank}${source==='local'?' (offline)':''}.`;
+      el.rankLine.classList.remove('hidden');
+
+      renderLeaderboard(el.leaderboardHost, list, entry);
+      el.resultsModal.classList.remove('hidden');
+    }
+
+    function renderLeaderboard(host, list, meEntry){
+      if (!Array.isArray(list)) list = [];
+      const top = list.slice(0, 10);
+      let table = `<table aria-label="Leaderboard">
+        <thead><tr><th>#</th><th>Username</th><th>Final time</th></tr></thead><tbody>`;
+      for (let i=0;i<top.length;i++){
+        const r = top[i];
+        const isMe = meEntry && r.username===meEntry.username && r.finalMs===meEntry.finalMs;
+        table += `<tr class="${isMe?'me':''}">
+          <td>${i+1}</td>
+          <td>${escapeHtml(r.username)}</td>
+          <td><strong>${formatMs(r.finalMs)}</strong></td>
+        </tr>`;
+      }
+      table += `</tbody></table>`;
+      host.innerHTML = list.length ? `<div class="table-wrap">${table}</div>`
+                                   : `<p class="muted">No scores yet. Be the first!</p>`;
+    }
+
+    // Leaderboard modal (fetch fresh)
+    el.showLeaderboardBtn.addEventListener('click', async ()=>{
+      const { list } = await fetchGlobalLeaderboard(100);
+      renderLeaderboard(el.leaderboardHost2, list, null);
+      el.leaderboardModal.classList.remove('hidden');
+      if (game.running && !game.paused) togglePause();
+    });
+    el.closeLbBtn.addEventListener('click', ()=>{
+      el.leaderboardModal.classList.add('hidden');
+      if (game.running && game.paused) togglePause();
+    });
+
+    // =========================
+    // Admin security & actions
+    // =========================
+    function requireAdmin(){
+      const now=Date.now();
+      if (now < game.admin.lockoutUntil){
+        const secs=Math.ceil((game.admin.lockoutUntil-now)/1000);
+        alert(`Admin is locked. Try again in ${secs}s.`); return false;
+      }
+      if (now < game.admin.authedUntil) return true;
+
+      game.admin.attempts=0;
+      while (game.admin.attempts < 3){
+        const pwd=prompt('Enter admin password:');
+        game.admin.attempts++;
+        if (pwd==='PADIgame'){ game.admin.authedUntil=Date.now()+5*60*1000; return true; }
+        if (game.admin.attempts<3) alert(`Incorrect password. ${3-game.admin.attempts} attempt(s) left.`);
+      }
+      game.admin.lockoutUntil=Date.now()+30*1000;
+      alert('Too many attempts. Admin locked for 30 seconds.');
+      return false;
+    }
+
+    el.adminBtn.addEventListener('click', async ()=>{
+      if (!requireAdmin()) return;
+      openAdmin();
+    });
+
+    async function openAdmin(){
+      if (game.running && !game.paused) togglePause();
+      el.adminSubCount.textContent = String(loadSubmissions().length);
+      const { total } = await fetchGlobalLeaderboard(1000);
+      el.adminLbCount.textContent = String(total);
+      el.adminModal.classList.remove('hidden');
+    }
+    el.closeAdminBtn.addEventListener('click', ()=>{
+      el.adminModal.classList.add('hidden');
+      if (game.running && game.paused) togglePause();
+    });
+
+    // Leads CSV (local only)
+    el.downloadFormBtn.addEventListener('click', ()=>{
+      if (!requireAdmin()) return;
+      const subs = loadSubmissions();
+      const headers = ["ID","Created At","First Name","Last Name","Username","Language","Country","Diver Level","Opt-In"];
+      const rows = subs.map(s => [
+        s.id || "",
+        s.createdAt ? new Date(s.createdAt).toISOString() : "",
+        s.firstName || "",
+        s.lastName || "",
+        s.username || "",
+        s.language || "",
+        s.country || "",
+        s.diverLevel || "",
+        s.optIn ? "YES" : "NO"
+      ]);
+      const csv = [headers, ...rows].map(r => r.map(csvEscape).join(',')).join('\r\n');
+      const bom = '\uFEFF';
+      const blob = new Blob([bom+csv], {type:'text/csv;charset=utf-8;'});
+      downloadBlob(blob, 'padi_form_submissions.csv');
+    });
+
+    // Clear GLOBAL leaderboard
+    el.adminClearLbBtn.addEventListener('click', async ()=>{
+      if (!requireAdmin()) return;
+      if (!confirm('Clear the GLOBAL leaderboard on the server and return to the start screen?')) return;
+      const ok = await clearGlobalLeaderboard();
+      if (!ok){
+        resetLocalLeaderboard();
+        alert('Could not clear the server leaderboard. Local fallback cleared.');
+      } else {
+        alert('Global leaderboard cleared.');
+      }
+      endAndReturnToForm();
+    });
+
+    // =========================
+    // Controls
+    // =========================
+    function onKeyDown(e){
+      const code=e.code;
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(code)) e.preventDefault();
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD"].includes(code)) game.keys.add(code);
+      if (code==='KeyP') togglePause();
+    }
+    function onKeyUp(e){ game.keys.delete(e.code); }
+
+    function onPointerDown(e){
+      el.canvas.setPointerCapture(e.pointerId);
+      game.pointer.active=true; game.pointer.id=e.pointerId;
+      const r=el.canvas.getBoundingClientRect();
+      game.pointer.x=(e.clientX-r.left); game.pointer.y=(e.clientY-r.top);
+    }
+    function onPointerMove(e){
+      if (!game.pointer.active || game.pointer.id!==e.pointerId) return;
+      const r=el.canvas.getBoundingClientRect();
+      game.pointer.x=(e.clientX-r.left); game.pointer.y=(e.clientY-r.top);
+    }
+    function onPointerUp(e){ if (game.pointer.id===e.pointerId){ game.pointer.active=false; game.pointer.id=null; } }
+
+    function togglePause(){ game.paused = !game.paused; el.pauseBtn.textContent = game.paused ? 'Resume' : 'Pause'; }
+    el.pauseBtn.addEventListener('click', togglePause);
+
+    // Results buttons
+    el.closeResultsBtn.addEventListener('click', ()=> el.resultsModal.classList.add('hidden'));
+    el.playAgainBtn.addEventListener('click', ()=>{ el.resultsModal.classList.add('hidden'); setTimeout(()=> startGame(game.profile), 0); });
+    el.backToStartBtn.addEventListener('click', ()=> endAndReturnToForm());
+
+    // =========================
+    // Utils
+    // =========================
+    function endAndReturnToForm(){
+      game.running=false;
+      el.resultsModal.classList.add('hidden'); el.leaderboardModal.classList.add('hidden'); el.adminModal.classList.add('hidden');
+      el.gameScreen.classList.add('hidden'); el.formCard.classList.remove('hidden');
+    }
+    function formatMs(ms){ const m=Math.floor(ms/60000), s=Math.floor((ms%60000)/1000), x=Math.floor(ms%1000); return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(x).padStart(3,'0')}`; }
+    function rand(a,b){ return a + Math.random()*(b-a); }
+    function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+    function dist2(ax,ay,bx,by){ const dx=ax-bx, dy=ay-by; return dx*dx+dy*dy; }
+    function circleHit(ax,ay,ar, bx,by,br){ return dist2(ax,ay,bx,by) <= (ar+br)*(ar+br); }
+    function csvEscape(v){ let s=v==null?'':String(v); if (s.includes('"')||s.includes(',')||s.includes('\n')||s.includes('\r')) s='"'+s.replace(/"/g,'""')+'"'; return s; }
+    function downloadBlob(blob, filename){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 0); }
+  })();
+  </script>
+</body>
+</html>
